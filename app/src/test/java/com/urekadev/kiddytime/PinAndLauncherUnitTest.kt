@@ -1,6 +1,8 @@
 package com.urekadev.kiddytime
 
 import com.urekadev.kiddytime.data.model.ChildProfile
+import com.urekadev.kiddytime.data.model.LauncherThemeMode
+import com.urekadev.kiddytime.data.model.WallpaperTheme
 import com.urekadev.kiddytime.data.repository.ParentPinManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -78,5 +80,26 @@ class PinAndLauncherUnitTest {
         assertEquals(15, profile.restDurationMinutes)
         assertEquals("08:00", profile.startTime)
         assertEquals("20:00", profile.endTime)
+    }
+
+    @Test
+    fun wallpaperTheme_fromId_resolvesAllSixWallpapers() {
+        assertEquals(WallpaperTheme.SKY_BLUE_CLOUD, WallpaperTheme.fromId("sky_blue_cloud"))
+        assertEquals(WallpaperTheme.PASTEL_SUNSET, WallpaperTheme.fromId("pastel_sunset"))
+        assertEquals(WallpaperTheme.COSMIC_GALAXY, WallpaperTheme.fromId("cosmic_galaxy"))
+        assertEquals(WallpaperTheme.MINT_NATURE, WallpaperTheme.fromId("mint_nature"))
+        assertEquals(WallpaperTheme.PASTEL_LAVENDER, WallpaperTheme.fromId("pastel_lavender"))
+        assertEquals(WallpaperTheme.DARK_COSMIC, WallpaperTheme.fromId("dark_cosmic"))
+        // Fallback for unknown id
+        assertEquals(WallpaperTheme.SKY_BLUE_CLOUD, WallpaperTheme.fromId("invalid_id"))
+    }
+
+    @Test
+    fun launcherThemeMode_fromString_resolvesAllModes() {
+        assertEquals(LauncherThemeMode.LIGHT, LauncherThemeMode.fromString("LIGHT"))
+        assertEquals(LauncherThemeMode.DARK, LauncherThemeMode.fromString("DARK"))
+        assertEquals(LauncherThemeMode.SYSTEM, LauncherThemeMode.fromString("SYSTEM"))
+        // Fallback
+        assertEquals(LauncherThemeMode.SYSTEM, LauncherThemeMode.fromString("UNKNOWN"))
     }
 }

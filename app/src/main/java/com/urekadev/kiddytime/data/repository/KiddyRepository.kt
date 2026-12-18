@@ -3,6 +3,8 @@ package com.urekadev.kiddytime.data.repository
 import android.content.Context
 import android.content.SharedPreferences
 import com.urekadev.kiddytime.data.model.ChildProfile
+import com.urekadev.kiddytime.data.model.LauncherThemeMode
+import com.urekadev.kiddytime.data.model.WallpaperTheme
 import com.urekadev.kiddytime.data.model.WhitelistedApp
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,8 +36,28 @@ class KiddyRepository private constructor(context: Context) {
     private val _isParentalControlActive = MutableStateFlow(true)
     val isParentalControlActive: StateFlow<Boolean> = _isParentalControlActive.asStateFlow()
 
+    private val _isKidsModeActive = MutableStateFlow(false)
+    val isKidsModeActive: StateFlow<Boolean> = _isKidsModeActive.asStateFlow()
+
+    fun setKidsModeActive(active: Boolean) {
+        _isKidsModeActive.value = active
+    }
+
+    private val _isLaunchingApp = MutableStateFlow(false)
+    val isLaunchingApp: StateFlow<Boolean> = _isLaunchingApp.asStateFlow()
+
+    fun setLaunchingApp(launching: Boolean) {
+        _isLaunchingApp.value = launching
+    }
+
     private val _isVpnEnabled = MutableStateFlow(false)
     val isVpnEnabled: StateFlow<Boolean> = _isVpnEnabled.asStateFlow()
+
+    private val _selectedWallpaper = MutableStateFlow<WallpaperTheme>(WallpaperTheme.SKY_BLUE_CLOUD)
+    val selectedWallpaper: StateFlow<WallpaperTheme> = _selectedWallpaper.asStateFlow()
+
+    private val _launcherThemeMode = MutableStateFlow<LauncherThemeMode>(LauncherThemeMode.SYSTEM)
+    val launcherThemeMode: StateFlow<LauncherThemeMode> = _launcherThemeMode.asStateFlow()
 
     private val _temporarilyUnlockedPackages = MutableStateFlow<Set<String>>(emptySet())
     val temporarilyUnlockedPackages: StateFlow<Set<String>> = _temporarilyUnlockedPackages.asStateFlow()
@@ -118,9 +140,15 @@ class KiddyRepository private constructor(context: Context) {
         }
         _whitelistedApps.value = loadedApps
 
-        // 4. Load boolean flags
+        // 4. Load boolean flags & themes
         _isParentalControlActive.value = prefs.getBoolean(KEY_PARENTAL_CONTROL_ACTIVE, true)
         _isVpnEnabled.value = prefs.getBoolean(KEY_VPN_ENABLED, false)
+
+        val wallpaperId = prefs.getString(KEY_WALLPAPER_THEME, WallpaperTheme.SKY_BLUE_CLOUD.id)
+        _selectedWallpaper.value = WallpaperTheme.fromId(wallpaperId)
+
+        val themeModeStr = prefs.getString(KEY_LAUNCHER_THEME_MODE, LauncherThemeMode.SYSTEM.name)
+        _launcherThemeMode.value = LauncherThemeMode.fromString(themeModeStr)
 
         saveProfiles(loadedProfiles)
     }
@@ -146,10 +174,12 @@ class KiddyRepository private constructor(context: Context) {
             isActive = true,
             lastUsedDate = today,
             dayLimits = (1..7).associateWith { 60 },
-            startTime = "07:00",
-            endTime = "21:00",
+            startTime = "00:00",
+            endTime = "23:59",
             continuousPlayMinutes = 60,
-            restDurationMinutes = 10
+            restDurationMinutes = 10,
+            blockWifi = false,
+            blockMobileData = false
         )
         return listOf(defaultProfile)
     }
@@ -166,13 +196,17 @@ class KiddyRepository private constructor(context: Context) {
     private fun saveProfiles(list: List<ChildProfile>) {
         val array = JSONArray()
         list.forEach { array.put(it.toJsonObject()) }
-        prefs.edit().putString(KEY_PROFILES, array.toString()).apply()
+        val editor = prefs.edit()
+        editor?.putString(KEY_PROFILES, array.toString())
+        editor?.apply()
     }
 
     private fun saveWhitelistedApps(list: List<WhitelistedApp>) {
         val array = JSONArray()
         list.forEach { array.put(it.toJsonObject()) }
-        prefs.edit().putString(KEY_WHITELISTED_APPS, array.toString()).apply()
+        val editor = prefs.edit()
+        editor?.putString(KEY_WHITELISTED_APPS, array.toString())
+        editor?.apply()
     }
 
     // Public API
@@ -190,7 +224,9 @@ class KiddyRepository private constructor(context: Context) {
 
         if (_activeProfile.value?.id == profile.id || _activeProfile.value == null) {
             _activeProfile.value = profile
-            prefs.edit().putString(KEY_ACTIVE_PROFILE_ID, profile.id).apply()
+            val editor = prefs.edit()
+            editor?.putString(KEY_ACTIVE_PROFILE_ID, profile.id)
+            editor?.apply()
         }
     }
 
@@ -202,7 +238,9 @@ class KiddyRepository private constructor(context: Context) {
         if (_activeProfile.value?.id == profileId) {
             val newActive = currentList.firstOrNull()
             _activeProfile.value = newActive
-            prefs.edit().putString(KEY_ACTIVE_PROFILE_ID, newActive?.id).apply()
+            val editor = prefs.edit()
+            editor?.putString(KEY_ACTIVE_PROFILE_ID, newActive?.id)
+            editor?.apply()
         }
     }
 
@@ -214,17 +252,23 @@ class KiddyRepository private constructor(context: Context) {
         _profiles.value = updatedProfiles
         _activeProfile.value = profile
         saveProfiles(updatedProfiles)
-        prefs.edit().putString(KEY_ACTIVE_PROFILE_ID, profileId).apply()
+        val editor = prefs.edit()
+        editor?.putString(KEY_ACTIVE_PROFILE_ID, profileId)
+        editor?.apply()
     }
 
     fun setParentalControlActive(active: Boolean) {
         _isParentalControlActive.value = active
-        prefs.edit().putBoolean(KEY_PARENTAL_CONTROL_ACTIVE, active).apply()
+        val editor = prefs.edit()
+        editor?.putBoolean(KEY_PARENTAL_CONTROL_ACTIVE, active)
+        editor?.apply()
     }
 
     fun setVpnEnabled(enabled: Boolean) {
         _isVpnEnabled.value = enabled
-        prefs.edit().putBoolean(KEY_VPN_ENABLED, enabled).apply()
+        val editor = prefs.edit()
+        editor?.putBoolean(KEY_VPN_ENABLED, enabled)
+        editor?.apply()
     }
 
     fun updateWhitelistedApps(apps: List<WhitelistedApp>) {
@@ -329,6 +373,20 @@ class KiddyRepository private constructor(context: Context) {
         saveChildProfile(updated)
     }
 
+    fun setWallpaperTheme(wallpaper: WallpaperTheme) {
+        _selectedWallpaper.value = wallpaper
+        val editor = prefs.edit()
+        editor?.putString(KEY_WALLPAPER_THEME, wallpaper.id)
+        editor?.apply()
+    }
+
+    fun setLauncherThemeMode(mode: LauncherThemeMode) {
+        _launcherThemeMode.value = mode
+        val editor = prefs.edit()
+        editor?.putString(KEY_LAUNCHER_THEME_MODE, mode.name)
+        editor?.apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "kiddy_time_repository_prefs"
         private const val KEY_PROFILES = "child_profiles"
@@ -336,6 +394,8 @@ class KiddyRepository private constructor(context: Context) {
         private const val KEY_WHITELISTED_APPS = "whitelisted_apps"
         private const val KEY_PARENTAL_CONTROL_ACTIVE = "parental_control_active"
         private const val KEY_VPN_ENABLED = "vpn_enabled"
+        private const val KEY_WALLPAPER_THEME = "selected_wallpaper_theme"
+        private const val KEY_LAUNCHER_THEME_MODE = "launcher_theme_mode"
 
         @Volatile
         private var instance: KiddyRepository? = null

@@ -3,7 +3,9 @@ package com.urekadev.kiddytime.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,8 +13,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.SelfImprovement
@@ -49,9 +53,9 @@ fun SessionRestOverlay(
 
     val restGradient = Brush.verticalGradient(
         colors = listOf(
-            Color(0xFF00695C), // Teal Dark
-            Color(0xFF00897B), // Teal
-            Color(0xFF26A69A)  // Teal Light
+            Color(0xFF00695C),
+            Color(0xFF00897B),
+            Color(0xFF26A69A)
         )
     )
 
@@ -61,73 +65,166 @@ fun SessionRestOverlay(
             .background(brush = restGradient),
         contentAlignment = Alignment.Center
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(110.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFFE0F2F1)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.SelfImprovement,
-                    contentDescription = null,
-                    modifier = Modifier.size(64.dp),
-                    tint = Color(0xFF004D40)
-                )
-            }
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val isLandscape = maxHeight < 500.dp || maxWidth > maxHeight
 
-            Spacer(modifier = Modifier.height(24.dp))
+            if (isLandscape) {
+                // Landscape Side-by-Side Layout
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp)
+                        .verticalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Left Column: Yoga Icon & Message
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(80.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFE0F2F1)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SelfImprovement,
+                                contentDescription = null,
+                                modifier = Modifier.size(48.dp),
+                                tint = Color(0xFF004D40)
+                            )
+                        }
 
-            Text(
-                text = "Time for a Quick Rest! 🧘‍♂️✨",
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 28.sp
-                ),
-                color = Color.White,
-                textAlign = TextAlign.Center
-            )
+                        Spacer(modifier = Modifier.height(12.dp))
 
-            Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "Time for a Quick Rest! 🧘‍♂️✨",
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 22.sp
+                            ),
+                            color = Color.White,
+                            textAlign = TextAlign.Center
+                        )
 
-            Text(
-                text = "Great playing, ${childProfile?.name ?: "Kiddo"}! Rest your eyes and stretch for ${childProfile?.restDurationMinutes ?: 10} minutes. (Rest time doesn't count towards your daily limit!)",
-                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
-                color = Color(0xFFB2DFDB),
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
+                        Spacer(modifier = Modifier.height(6.dp))
 
-            Spacer(modifier = Modifier.height(40.dp))
+                        Text(
+                            text = "Great playing, ${childProfile?.name ?: "Kiddo"}! Rest your eyes for ${childProfile?.restDurationMinutes ?: 10} minutes.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color(0xFFB2DFDB),
+                            textAlign = TextAlign.Center
+                        )
+                    }
 
-            Button(
-                onClick = { showPinDialog = true },
-                modifier = Modifier
-                    .fillMaxWidth(0.85f)
-                    .height(54.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFFFB300),
-                    contentColor = Color(0xFF3E2723)
-                )
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Lock,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Parent Unlock / Skip Rest 🔐",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                )
+                    // Right Column: Parent Unlock Button
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Button(
+                            onClick = { showPinDialog = true },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFFFFB300),
+                                contentColor = Color(0xFF3E2723)
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Lock,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Parent Unlock / Skip Rest 🔐",
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                )
+                            )
+                        }
+                    }
+                }
+            } else {
+                // Portrait Layout
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp)
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(110.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFE0F2F1)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SelfImprovement,
+                            contentDescription = null,
+                            modifier = Modifier.size(64.dp),
+                            tint = Color(0xFF004D40)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(24.dp))
+
+                    Text(
+                        text = "Time for a Quick Rest! 🧘‍♂️✨",
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 28.sp
+                        ),
+                        color = Color.White,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Text(
+                        text = "Great playing, ${childProfile?.name ?: "Kiddo"}! Rest your eyes and stretch for ${childProfile?.restDurationMinutes ?: 10} minutes. (Rest time doesn't count towards your daily limit!)",
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
+                        color = Color(0xFFB2DFDB),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+
+                    Spacer(modifier = Modifier.height(40.dp))
+
+                    Button(
+                        onClick = { showPinDialog = true },
+                        modifier = Modifier
+                            .fillMaxWidth(0.85f)
+                            .height(54.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFFFB300),
+                            contentColor = Color(0xFF3E2723)
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Parent Unlock / Skip Rest 🔐",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                        )
+                    }
+                }
             }
         }
 

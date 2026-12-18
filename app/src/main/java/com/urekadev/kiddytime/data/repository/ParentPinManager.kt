@@ -18,7 +18,9 @@ class ParentPinManager(context: Context) {
         if (newPin.isBlank() || newPin.length < 4) {
             return false
         }
-        return prefs.edit().putString(KEY_PIN, newPin.trim()).commit()
+        val editor = prefs.edit() ?: return false
+        editor.putString(KEY_PIN, newPin.trim())
+        return editor.commit()
     }
 
     fun validatePin(inputPin: String): Boolean {
@@ -31,7 +33,9 @@ class ParentPinManager(context: Context) {
     }
 
     fun resetPinToDefault(): Boolean {
-        return prefs.edit().putString(KEY_PIN, DEFAULT_PIN).commit()
+        val editor = prefs.edit() ?: return false
+        editor.putString(KEY_PIN, DEFAULT_PIN)
+        return editor.commit()
     }
 
     companion object {

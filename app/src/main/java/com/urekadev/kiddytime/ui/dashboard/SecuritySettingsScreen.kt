@@ -9,6 +9,7 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,15 +20,21 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ExitToApp
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.VpnLock
 import androidx.compose.material.icons.rounded.Warning
@@ -37,11 +44,13 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import com.urekadev.kiddytime.ui.components.PinDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,6 +61,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -64,6 +74,8 @@ import com.urekadev.kiddytime.data.repository.ParentPinManager
 import com.urekadev.kiddytime.receiver.KidsDeviceAdminReceiver
 import com.urekadev.kiddytime.service.KidsControlAccessibilityService
 import com.urekadev.kiddytime.service.KidsLocalVpnService
+import com.urekadev.kiddytime.ui.components.DashboardIconBadge
+import com.urekadev.kiddytime.ui.theme.AccentIndigo
 import com.urekadev.kiddytime.ui.theme.KiddyTimeTheme
 
 @Composable
@@ -76,8 +88,8 @@ fun SecuritySettingsScreen(
     val isVpnEnabled by repository.isVpnEnabled.collectAsState()
 
     var showChangePinDialog by remember { mutableStateOf(false) }
+    var showExitAuthDialog by remember { mutableStateOf(false) }
 
-    // Helper status checkers
     val isDeviceAdminActive = remember(context) {
         checkIsDeviceAdminActive(context)
     }
@@ -86,26 +98,50 @@ fun SecuritySettingsScreen(
         checkIsAccessibilityServiceEnabled(context)
     }
 
-    LazyColumn(
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 340.dp),
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp),
         contentPadding = PaddingValues(vertical = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        item {
-            Column {
-                Text(
-                    text = "Security & Permissions",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = "Manage system protections, parent PIN and system permission triggers",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+        // Illustrated Header Card (Full Line Span)
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(28.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    DashboardIconBadge(
+                        icon = Icons.Rounded.Shield,
+                        containerColor = AccentIndigo,
+                        contentColor = Color.White
+                    )
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Column {
+                        Text(
+                            text = "Security & Protections",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Manage system protections, PIN & permissions",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
 
@@ -113,15 +149,16 @@ fun SecuritySettingsScreen(
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
-                )
+                    containerColor = MaterialTheme.colorScheme.surface
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .padding(20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -132,16 +169,18 @@ fun SecuritySettingsScreen(
                         Icon(
                             imageVector = Icons.Rounded.Key,
                             contentDescription = "PIN",
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = AccentIndigo,
                             modifier = Modifier.size(32.dp)
                         )
-                        Spacer(modifier = Modifier.width(14.dp))
+                        Spacer(modifier = Modifier.width(16.dp))
                         Column {
                             Text(
                                 text = "Parent PIN Code",
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
+                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = "Current PIN: ${"•".repeat(pinManager.getPin().length)}",
                                 style = MaterialTheme.typography.bodySmall,
@@ -152,9 +191,10 @@ fun SecuritySettingsScreen(
 
                     Button(
                         onClick = { showChangePinDialog = true },
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(50.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentIndigo)
                     ) {
-                        Text("Change PIN")
+                        Text("Change PIN", fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -164,15 +204,16 @@ fun SecuritySettingsScreen(
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                )
+                    containerColor = MaterialTheme.colorScheme.surface
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .padding(20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -183,16 +224,18 @@ fun SecuritySettingsScreen(
                         Icon(
                             imageVector = Icons.Rounded.Shield,
                             contentDescription = "Parental Protection",
-                            tint = if (isParentalControlActive) MaterialTheme.colorScheme.primary else Color.Gray,
+                            tint = if (isParentalControlActive) AccentIndigo else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(32.dp)
                         )
-                        Spacer(modifier = Modifier.width(14.dp))
+                        Spacer(modifier = Modifier.width(16.dp))
                         Column {
                             Text(
                                 text = "Background Parental Control",
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
+                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = if (isParentalControlActive) "Active app enforcement enabled" else "Control enforcement paused",
                                 style = MaterialTheme.typography.bodySmall,
@@ -205,18 +248,23 @@ fun SecuritySettingsScreen(
                         checked = isParentalControlActive,
                         onCheckedChange = { enabled ->
                             repository.setParentalControlActive(enabled)
-                        }
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = AccentIndigo
+                        )
                     )
                 }
             }
         }
 
-        // Section Title: System Permission Triggers
-        item {
+        // Section Title: System Permission Triggers (Full Line Span)
+        item(span = { GridItemSpan(maxLineSpan) }) {
             Text(
                 text = "System Protection Status & Triggers",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(top = 8.dp)
             )
         }
@@ -228,7 +276,7 @@ fun SecuritySettingsScreen(
                 description = "Prevents children from unauthorized app uninstallation",
                 icon = Icons.Rounded.AdminPanelSettings,
                 isActive = isDeviceAdminActive,
-                buttonText = "Device Admin Settings",
+                buttonText = "Device Admin",
                 onAction = {
                     openDeviceAdminSettings(context)
                 }
@@ -242,7 +290,7 @@ fun SecuritySettingsScreen(
                 description = "Required to detect app launches and enforce time limits",
                 icon = Icons.Rounded.AccessibilityNew,
                 isActive = isAccessibilityEnabled,
-                buttonText = "Accessibility Settings",
+                buttonText = "Accessibility",
                 onAction = {
                     openAccessibilitySettings(context)
                 }
@@ -256,7 +304,7 @@ fun SecuritySettingsScreen(
                 description = "Enforces local network boundaries and web filtering",
                 icon = Icons.Rounded.VpnLock,
                 isActive = isVpnEnabled,
-                buttonText = if (isVpnEnabled) "Stop VPN" else "Start VPN / Settings",
+                buttonText = if (isVpnEnabled) "Stop VPN" else "Start VPN",
                 onAction = {
                     if (isVpnEnabled) {
                         KidsLocalVpnService.stop(context)
@@ -275,6 +323,40 @@ fun SecuritySettingsScreen(
                 }
             )
         }
+
+        // 4. Exit Kids Mode (Parent Authorization)
+        item {
+            SecurityPermissionCard(
+                title = "Exit Kids Mode",
+                description = "Exit launcher and return to system home (requires parent PIN)",
+                icon = Icons.AutoMirrored.Rounded.ExitToApp,
+                isActive = false,
+                buttonText = "Exit Kids Mode",
+                onAction = {
+                    showExitAuthDialog = true
+                }
+            )
+        }
+    }
+
+    if (showExitAuthDialog) {
+        PinDialog(
+            onPinVerified = {
+                showExitAuthDialog = false
+                try {
+                    val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+                        addCategory(Intent.CATEGORY_HOME)
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                    }
+                    context.startActivity(homeIntent)
+                } catch (e: Exception) {
+                    Toast.makeText(context, "Unable to exit launcher", Toast.LENGTH_SHORT).show()
+                }
+            },
+            onDismiss = { showExitAuthDialog = false },
+            title = "Parent Authorization",
+            subtitle = "Enter PIN to exit Kids Mode"
+        )
     }
 
     // Change PIN Dialog
@@ -301,19 +383,16 @@ fun SecurityPermissionCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isActive) {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-            } else {
-                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
-            }
-        )
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(20.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -322,18 +401,20 @@ fun SecurityPermissionCard(
                 Icon(
                     imageVector = icon,
                     contentDescription = title,
-                    tint = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    tint = if (isActive) AccentIndigo else MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(28.dp)
                 )
 
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(16.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = description,
                         style = MaterialTheme.typography.bodySmall,
@@ -342,7 +423,7 @@ fun SecurityPermissionCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -350,38 +431,40 @@ fun SecurityPermissionCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isActive) AccentIndigo.copy(alpha = 0.15f) else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = if (isActive) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
                             contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(14.dp)
+                            tint = if (isActive) AccentIndigo else MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = if (isActive) "Active & Protected" else "Action Required",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color.White
+                            fontWeight = FontWeight.Bold,
+                            color = if (isActive) AccentIndigo else MaterialTheme.colorScheme.error
                         )
                     }
                 }
 
                 OutlinedButton(
                     onClick = onAction,
-                    shape = RoundedCornerShape(10.dp)
+                    shape = RoundedCornerShape(50.dp)
                 ) {
-                    Text(buttonText)
+                    Text(buttonText, color = AccentIndigo, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.width(4.dp))
                     Icon(
-                        imageVector = Icons.Rounded.OpenInNew,
+                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                         contentDescription = "Open Settings",
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(16.dp),
+                        tint = AccentIndigo
                     )
                 }
             }
@@ -403,12 +486,16 @@ fun ChangePinDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(28.dp),
         title = {
-            Text("Change Parent PIN", fontWeight = FontWeight.Bold)
+            Text("Change Parent PIN", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
         },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 OutlinedTextField(
@@ -418,7 +505,7 @@ fun ChangePinDialog(
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(16.dp)
                 )
 
                 OutlinedTextField(
@@ -428,7 +515,7 @@ fun ChangePinDialog(
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(16.dp)
                 )
 
                 OutlinedTextField(
@@ -438,7 +525,7 @@ fun ChangePinDialog(
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(16.dp)
                 )
 
                 errorMessage?.let { msg ->
@@ -467,9 +554,11 @@ fun ChangePinDialog(
                             errorMessage = "Failed to update PIN"
                         }
                     }
-                }
+                },
+                shape = RoundedCornerShape(50.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = AccentIndigo)
             ) {
-                Text("Save PIN")
+                Text("Save PIN", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {

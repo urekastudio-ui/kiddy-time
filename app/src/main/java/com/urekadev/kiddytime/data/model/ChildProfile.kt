@@ -14,12 +14,15 @@ data class ChildProfile(
     val lastUsedDate: String = "",
     // 7-day schedule limits (1 = Monday through 7 = Sunday)
     val dayLimits: Map<Int, Int> = emptyMap(),
-    // Allowed time window (startTime and endTime, e.g. "07:00" to "21:00")
-    val startTime: String = "07:00",
-    val endTime: String = "21:00",
+    // Allowed time window (startTime and endTime, e.g. "00:00" to "23:59")
+    val startTime: String = "00:00",
+    val endTime: String = "23:59",
     // Session-based rest settings
     val continuousPlayMinutes: Int = 60,
-    val restDurationMinutes: Int = 10
+    val restDurationMinutes: Int = 10,
+    // Network blocking options during screen time limit reached
+    val blockWifi: Boolean = false,
+    val blockMobileData: Boolean = false
 ) {
     fun toJsonObject(): JSONObject {
         val json = JSONObject()
@@ -44,6 +47,8 @@ data class ChildProfile(
         json.put("endTime", endTime)
         json.put("continuousPlayMinutes", continuousPlayMinutes)
         json.put("restDurationMinutes", restDurationMinutes)
+        json.put("blockWifi", blockWifi)
+        json.put("blockMobileData", blockMobileData)
 
         return json
     }
@@ -82,10 +87,12 @@ data class ChildProfile(
                 }
             }
 
-            val startTime = json.optString("startTime", "07:00")
-            val endTime = json.optString("endTime", "21:00")
+            val startTime = json.optString("startTime", "00:00")
+            val endTime = json.optString("endTime", "23:59")
             val continuousPlayMinutes = json.optInt("continuousPlayMinutes", 60)
             val restDurationMinutes = json.optInt("restDurationMinutes", 10)
+            val blockWifi = json.optBoolean("blockWifi", false)
+            val blockMobileData = json.optBoolean("blockMobileData", false)
 
             return ChildProfile(
                 id = id,
@@ -100,7 +107,9 @@ data class ChildProfile(
                 startTime = startTime,
                 endTime = endTime,
                 continuousPlayMinutes = continuousPlayMinutes,
-                restDurationMinutes = restDurationMinutes
+                restDurationMinutes = restDurationMinutes,
+                blockWifi = blockWifi,
+                blockMobileData = blockMobileData
             )
         }
     }

@@ -1,5 +1,7 @@
 package com.urekadev.kiddytime
 
+import android.app.KeyguardManager
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -15,8 +17,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.urekadev.kiddytime.data.repository.KiddyRepository
@@ -34,18 +34,26 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var screenTimeTracker: ScreenTimeTracker
     private lateinit var repository: KiddyRepository
+    private val currentModeState = mutableStateOf(AppMode.PARENT_DASHBOARD)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
+        setShowWhenLocked(true)
+        setTurnScreenOn(true)
+        val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        keyguardManager.requestDismissKeyguard(this, null)
+
         repository = KiddyRepository.getInstance(this)
         screenTimeTracker = ScreenTimeTracker.getInstance(this)
+
+        updateModeFromIntent(intent)
 
         setContent {
             KiddyTimeTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    var currentMode by rememberSaveable { mutableStateOf(AppMode.KIDS_LAUNCHER) }
+                    val currentMode by currentModeState
 
                     AnimatedContent(
                         targetState = currentMode,
@@ -60,7 +68,7 @@ class MainActivity : ComponentActivity() {
                                     repository = repository,
                                     screenTimeTracker = screenTimeTracker,
                                     onNavigateToParentSettings = {
-                                        currentMode = AppMode.PARENT_DASHBOARD
+                                        currentModeState.value = AppMode.PARENT_DASHBOARD
                                     },
                                     onExitLauncher = {
                                         openSystemHomeChooser()
@@ -71,7 +79,8 @@ class MainActivity : ComponentActivity() {
                                 ParentDashboardScreen(
                                     repository = repository,
                                     onExitToKidsMode = {
-                                        currentMode = AppMode.KIDS_LAUNCHER
+                                        repository.setKidsModeActive(true)
+                                        currentModeState.value = AppMode.KIDS_LAUNCHER
                                     }
                                 )
                             }
@@ -79,6 +88,19 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        updateModeFromIntent(intent)
+    }
+
+    private fun updateModeFromIntent(intent: Intent?) {
+        val isHomeIntent = intent?.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)
+        if (isHomeIntent && ::repository.isInitialized && repository.isKidsModeActive.value) {
+            currentModeState.value = AppMode.KIDS_LAUNCHER
         }
     }
 
@@ -90,6 +112,22 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         super.onPause()
         screenTimeTracker.stopTracking()
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (::repository.isInitialized && repository.isKidsModeActive.value) {
+            if (repository.isLaunchingApp.value) {
+                repository.setLaunchingApp(false)
+                return
+            }
+            val intent = Intent(this, MainActivity::class.java).apply {
+                action = Intent.ACTION_MAIN
+                addCategory(Intent.CATEGORY_HOME)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
+            startActivity(intent)
+        }
     }
 
     private fun openSystemHomeChooser() {

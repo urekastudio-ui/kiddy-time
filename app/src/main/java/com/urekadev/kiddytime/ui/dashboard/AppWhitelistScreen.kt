@@ -19,20 +19,23 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Android
-import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -40,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -62,6 +66,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import com.urekadev.kiddytime.data.model.WhitelistedApp
 import com.urekadev.kiddytime.data.repository.KiddyRepository
+import com.urekadev.kiddytime.ui.components.DashboardIconBadge
+import com.urekadev.kiddytime.ui.theme.AccentMint
 import com.urekadev.kiddytime.ui.theme.KiddyTimeTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -82,14 +88,12 @@ fun AppWhitelistScreen(
 ) {
     val context = LocalContext.current
     val activeProfile by repository.activeProfile.collectAsState()
-    val globalApps by repository.whitelistedApps.collectAsState()
 
     var installedApps by remember { mutableStateOf<List<InstalledAppItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("All") }
 
-    // Query installed applications on Dispatchers.IO
     LaunchedEffect(Unit) {
         isLoading = true
         withContext(Dispatchers.IO) {
@@ -101,7 +105,6 @@ fun AppWhitelistScreen(
 
     val activeWhitelistedPackages = activeProfile?.whitelistedPackages ?: emptySet()
 
-    // Filter apps based on search query and category
     val filteredApps = remember(installedApps, searchQuery, selectedCategory, activeWhitelistedPackages) {
         installedApps.filter { app ->
             val matchesSearch = searchQuery.isBlank() ||
@@ -122,44 +125,63 @@ fun AppWhitelistScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 16.dp)
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Title and Whitelisted Count Badge
-        Row(
+        // Illustrated Header Card
+        Card(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            shape = RoundedCornerShape(28.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
         ) {
-            Column {
-                Text(
-                    text = "App Whitelist",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = "Control allowed apps for profile: ${activeProfile?.name ?: "All"}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.padding(4.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = "$totalWhitelistedCount / ${installedApps.size} Allowed",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    DashboardIconBadge(
+                        icon = Icons.Rounded.Apps,
+                        containerColor = AccentMint,
+                        contentColor = Color.White
+                    )
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Column {
+                        Text(
+                            text = "App Whitelist",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Control allowed apps for ${activeProfile?.name ?: "All"}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = AccentMint.copy(alpha = 0.2f)
+                ) {
+                    Text(
+                        text = "$totalWhitelistedCount / ${installedApps.size}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = AccentMint,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
             }
         }
-
-        Spacer(modifier = Modifier.height(12.dp))
 
         // Search Bar
         OutlinedTextField(
@@ -183,11 +205,9 @@ fun AppWhitelistScreen(
                 }
             },
             singleLine = true,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(24.dp),
             modifier = Modifier.fillMaxWidth()
         )
-
-        Spacer(modifier = Modifier.height(12.dp))
 
         // Category Filter Chips
         LazyRow(
@@ -199,13 +219,15 @@ fun AppWhitelistScreen(
                 FilterChip(
                     selected = isSelected,
                     onClick = { selectedCategory = category },
-                    label = { Text(category) },
-                    shape = RoundedCornerShape(20.dp)
+                    label = { Text(category, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal) },
+                    shape = RoundedCornerShape(20.dp),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = AccentMint,
+                        selectedLabelColor = Color.White
+                    )
                 )
             }
         }
-
-        Spacer(modifier = Modifier.height(12.dp))
 
         if (isLoading) {
             Box(
@@ -215,7 +237,10 @@ fun AppWhitelistScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    LinearProgressIndicator(modifier = Modifier.width(180.dp))
+                    LinearProgressIndicator(
+                        modifier = Modifier.width(180.dp),
+                        color = AccentMint
+                    )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         text = "Scanning device applications...",
@@ -238,9 +263,13 @@ fun AppWhitelistScreen(
                 )
             }
         } else {
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 300.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
                 items(filteredApps, key = { it.packageName }) { app ->
@@ -266,19 +295,16 @@ fun AppItemRow(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isWhitelisted) {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-            } else {
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-            }
-        )
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // App Icon
@@ -305,16 +331,18 @@ fun AppItemRow(
                 DefaultAppIcon()
             }
 
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.width(16.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = app.appName,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = app.packageName,
                     style = MaterialTheme.typography.bodySmall,
@@ -323,15 +351,16 @@ fun AppItemRow(
                     overflow = TextOverflow.Ellipsis
                 )
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
-                    modifier = Modifier.padding(top = 4.dp)
+                    shape = RoundedCornerShape(8.dp),
+                    color = AccentMint.copy(alpha = 0.15f),
+                    modifier = Modifier.padding(top = 6.dp)
                 ) {
                     Text(
                         text = app.category,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        color = AccentMint,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                     )
                 }
             }
@@ -340,7 +369,11 @@ fun AppItemRow(
 
             Switch(
                 checked = isWhitelisted,
-                onCheckedChange = onToggle
+                onCheckedChange = onToggle,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = AccentMint
+                )
             )
         }
     }
@@ -352,7 +385,7 @@ fun DefaultAppIcon() {
         modifier = Modifier
             .size(48.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.primary),
+            .background(AccentMint),
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -416,7 +449,6 @@ private fun queryInstalledApps(context: Context): List<InstalledAppItem> {
         )
     }
 
-    // Sort: whitelisted apps first, then alphabetically by app name
     return appList.sortedWith(compareBy({ it.appName.lowercase() }))
 }
 

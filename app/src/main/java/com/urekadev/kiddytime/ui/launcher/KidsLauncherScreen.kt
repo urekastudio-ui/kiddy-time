@@ -2,9 +2,9 @@ package com.urekadev.kiddytime.ui.launcher
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.widget.Toast
+import com.urekadev.kiddytime.service.KidsLocalVpnService
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -14,8 +14,10 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -29,18 +31,22 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.rounded.AddAlarm
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -60,7 +66,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -72,11 +77,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import com.urekadev.kiddytime.data.model.ChildProfile
+import com.urekadev.kiddytime.data.model.LauncherThemeMode
+import com.urekadev.kiddytime.data.model.WallpaperTheme
 import com.urekadev.kiddytime.data.repository.KiddyRepository
 import com.urekadev.kiddytime.service.ScreenTimeTracker
 import com.urekadev.kiddytime.ui.components.PinDialog
 import com.urekadev.kiddytime.ui.components.SessionRestOverlay
 import com.urekadev.kiddytime.ui.components.TimeLimitReachedOverlay
+import com.urekadev.kiddytime.ui.components.WallpaperThemeSelectorDialog
 import com.urekadev.kiddytime.ui.theme.KiddyTimeTheme
 
 data class DisplayAppItem(
@@ -98,8 +106,19 @@ fun KidsLauncherScreen(
     val isLimitReached by screenTimeTracker.isLimitReachedState.collectAsState()
     val isRestRequired by screenTimeTracker.isRestRequiredState.collectAsState()
 
+    val selectedWallpaper by repository.selectedWallpaper.collectAsState()
+    val launcherThemeMode by repository.launcherThemeMode.collectAsState()
+
+    val isSystemDark = isSystemInDarkTheme()
+    val effectiveDarkTheme = when (launcherThemeMode) {
+        LauncherThemeMode.LIGHT -> false
+        LauncherThemeMode.DARK -> true
+        LauncherThemeMode.SYSTEM -> isSystemDark
+    }
+
     var showPinDialog by remember { mutableStateOf(false) }
     var showParentMenuSheet by remember { mutableStateOf(false) }
+    var showWallpaperDialog by remember { mutableStateOf(false) }
     var displayApps by remember { mutableStateOf<List<DisplayAppItem>>(emptyList()) }
 
     // Calculate remaining screen time
@@ -115,6 +134,17 @@ fun KidsLauncherScreen(
         targetValue = progressRatio,
         label = "time_progress"
     )
+
+    // --- NETWORK BLOCKING DURING SCREEN TIME ---
+    val isScreenTimeActive = remainingMinutes > 0 && !isLimitReached && !isRestRequired
+    LaunchedEffect(isScreenTimeActive, profile?.blockWifi, profile?.blockMobileData) {
+        val shouldBlock = isScreenTimeActive && (profile?.blockWifi == true || profile?.blockMobileData == true)
+        if (shouldBlock) {
+            KidsLocalVpnService.start(context)
+        } else {
+            KidsLocalVpnService.stop(context)
+        }
+    }
 
     // Load installed & whitelisted apps
     LaunchedEffect(profile, repository.whitelistedApps.collectAsState().value) {
@@ -135,9 +165,11 @@ fun KidsLauncherScreen(
 
         for (info in resolveInfos) {
             val pkg = info.activityInfo.packageName
+            if (pkg == context.packageName || pkg == "com.urekadev.kiddytime") {
+                continue
+            }
             val isWhitelisted = allowedPkgs.contains(pkg) ||
-                    globalApps.any { it.packageName == pkg && it.isAllowed } ||
-                    pkg == context.packageName
+                    globalApps.any { it.packageName == pkg && it.isAllowed }
 
             if (isWhitelisted) {
                 val label = info.loadLabel(pm).toString()
@@ -151,7 +183,7 @@ fun KidsLauncherScreen(
         }
 
         if (appList.isEmpty()) {
-            globalApps.filter { it.isAllowed }.forEach { app ->
+            globalApps.filter { it.isAllowed && it.packageName != context.packageName && it.packageName != "com.urekadev.kiddytime" }.forEach { app ->
                 val icon = try {
                     pm.getApplicationIcon(app.packageName)
                 } catch (e: Exception) {
@@ -164,155 +196,150 @@ fun KidsLauncherScreen(
         displayApps = appList
     }
 
-    val launcherBackground = Brush.verticalGradient(
-        colors = listOf(
-            Color(0xFFE0F7FA), // Light Cyan
-            Color(0xFFFFF9C4), // Light Yellow
-            Color(0xFFFCE4EC)  // Light Pink
-        )
-    )
+    KiddyTimeTheme(darkTheme = effectiveDarkTheme) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(brush = selectedWallpaper.getBackgroundGradient(effectiveDarkTheme))
+        ) {
+            val isLandscape = maxWidth > maxHeight
+            Column(modifier = Modifier.fillMaxSize()) {
+                HeaderSection(
+                    profile = profile,
+                    remainingMinutes = remainingMinutes,
+                    progress = animatedProgress,
+                    wallpaper = selectedWallpaper,
+                    isDark = effectiveDarkTheme,
+                    onLockClick = { showPinDialog = true },
+                    onWallpaperClick = { showWallpaperDialog = true }
+                )
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(brush = launcherBackground)
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-
-            // --- TOP HEADER ---
-            HeaderSection(
-                profile = profile,
-                remainingMinutes = remainingMinutes,
-                progress = animatedProgress,
-                onLockClick = { showPinDialog = true }
-            )
-
-            // --- APP GRID SECTION ---
-            if (displayApps.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .weight(1f),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = Icons.Rounded.Apps,
-                            contentDescription = null,
-                            modifier = Modifier.size(64.dp),
-                            tint = MaterialTheme.colorScheme.outline
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = "No apps approved yet!\nAsk a parent to add apps.",
-                            style = MaterialTheme.typography.titleMedium,
-                            textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 100.dp),
-                    contentPadding = PaddingValues(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    items(displayApps) { app ->
-                        AppGridTile(
-                            app = app,
-                            onClick = {
-                                if (remainingMinutes <= 0) {
-                                    Toast.makeText(context, "Screen time is up!", Toast.LENGTH_SHORT).show()
-                                } else {
-                                    launchPackage(context, app.packageName, onNavigateToParentSettings)
+                if (displayApps.isEmpty()) {
+                    EmptyAppGridState(
+                        wallpaper = selectedWallpaper,
+                        isDark = effectiveDarkTheme
+                    )
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = if (isLandscape) 110.dp else 100.dp),
+                        contentPadding = PaddingValues(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        items(displayApps) { app ->
+                            AppGridTile(
+                                app = app,
+                                wallpaper = selectedWallpaper,
+                                isDark = effectiveDarkTheme,
+                                onClick = {
+                                    if (remainingMinutes <= 0) {
+                                        Toast.makeText(context, "Screen time is up!", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        launchPackage(context, app.packageName, onNavigateToParentSettings)
+                                    }
                                 }
-                            }
-                        )
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        // --- SESSION REST OVERLAY ---
-        if (isRestRequired) {
-            SessionRestOverlay(
-                childProfile = profile,
-                onResumePlay = {
-                    screenTimeTracker.resetSessionRest()
-                }
-            )
-        }
+            // --- SESSION REST OVERLAY ---
+            if (isRestRequired) {
+                SessionRestOverlay(
+                    childProfile = profile,
+                    onResumePlay = {
+                        screenTimeTracker.resetSessionRest()
+                    }
+                )
+            }
 
-        // --- TIME LIMIT REACHED OVERLAY ---
-        if (remainingMinutes <= 0 || isLimitReached) {
-            TimeLimitReachedOverlay(
-                childProfile = profile,
-                onGrantExtraTime = { extraMins ->
-                    profile?.let { p ->
-                        repository.addExtraMinutes(p.id, extraMins)
-                        screenTimeTracker.checkAndResetLimitState(repository.activeProfile.value)
-                        Toast.makeText(context, "Granted +$extraMins mins!", Toast.LENGTH_SHORT).show()
-                    }
-                },
-                onResetLimit = {
-                    profile?.let { p ->
-                        repository.resetDailyTimeUsage(p.id)
-                        screenTimeTracker.checkAndResetLimitState(repository.activeProfile.value)
-                        Toast.makeText(context, "Daily time limit reset!", Toast.LENGTH_SHORT).show()
-                    }
-                },
-                onOpenParentSettings = onNavigateToParentSettings
-            )
-        }
+            // --- TIME LIMIT REACHED OVERLAY ---
+            if (remainingMinutes <= 0 || isLimitReached) {
+                TimeLimitReachedOverlay(
+                    childProfile = profile,
+                    onGrantExtraTime = { extraMins ->
+                        profile?.let { p ->
+                            repository.addExtraMinutes(p.id, extraMins)
+                            screenTimeTracker.checkAndResetLimitState(repository.activeProfile.value)
+                            Toast.makeText(context, "Granted +$extraMins mins!", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onResetLimit = {
+                        profile?.let { p ->
+                            repository.resetDailyTimeUsage(p.id)
+                            screenTimeTracker.checkAndResetLimitState(repository.activeProfile.value)
+                            Toast.makeText(context, "Daily time limit reset!", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onOpenParentSettings = onNavigateToParentSettings
+                )
+            }
 
-        // --- PIN DIALOG ---
-        if (showPinDialog) {
-            PinDialog(
-                onPinVerified = {
-                    showPinDialog = false
-                    showParentMenuSheet = true
-                },
-                onDismiss = { showPinDialog = false },
-                title = "Parent Authorization",
-                subtitle = "Enter PIN to access parent controls"
-            )
-        }
+            // --- PIN DIALOG ---
+            if (showPinDialog) {
+                PinDialog(
+                    onPinVerified = {
+                        showPinDialog = false
+                        repository.setKidsModeActive(false)
+                        showParentMenuSheet = true
+                    },
+                    onDismiss = { showPinDialog = false },
+                    title = "Parent Authorization",
+                    subtitle = "Enter PIN to access parent controls"
+                )
+            }
 
-        // --- PARENT ACTION MENU SHEET ---
-        AnimatedVisibility(
-            visible = showParentMenuSheet,
-            enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
-            exit = fadeOut() + slideOutVertically(targetOffsetY = { it })
-        ) {
-            ParentActionMenuDialog(
-                onDismiss = { showParentMenuSheet = false },
-                onNavigateToParentSettings = {
-                    showParentMenuSheet = false
-                    onNavigateToParentSettings()
-                },
-                onExitLauncher = {
-                    showParentMenuSheet = false
-                    onExitLauncher()
-                },
-                onGrantExtraTime = { mins ->
-                    profile?.let { p ->
-                        repository.addExtraMinutes(p.id, mins)
-                        screenTimeTracker.checkAndResetLimitState(repository.activeProfile.value)
-                        Toast.makeText(context, "Granted +$mins mins extra!", Toast.LENGTH_SHORT).show()
+            // --- WALLPAPER & THEME SELECTOR DIALOG ---
+            if (showWallpaperDialog) {
+                WallpaperThemeSelectorDialog(
+                    currentWallpaper = selectedWallpaper,
+                    currentThemeMode = launcherThemeMode,
+                    onSelectWallpaper = { repository.setWallpaperTheme(it) },
+                    onSelectThemeMode = { repository.setLauncherThemeMode(it) },
+                    onDismiss = { showWallpaperDialog = false }
+                )
+            }
+
+            // --- PARENT ACTION MENU SHEET ---
+            AnimatedVisibility(
+                visible = showParentMenuSheet,
+                enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
+                exit = fadeOut() + slideOutVertically(targetOffsetY = { it })
+            ) {
+                ParentActionMenuDialog(
+                    onDismiss = { showParentMenuSheet = false },
+                    onNavigateToParentSettings = {
+                        showParentMenuSheet = false
+                        onNavigateToParentSettings()
+                    },
+                    onExitLauncher = {
+                        showParentMenuSheet = false
+                        onExitLauncher()
+                    },
+                    onGrantExtraTime = { mins ->
+                        profile?.let { p ->
+                            repository.addExtraMinutes(p.id, mins)
+                            screenTimeTracker.checkAndResetLimitState(repository.activeProfile.value)
+                            Toast.makeText(context, "Granted +$mins mins extra!", Toast.LENGTH_SHORT).show()
+                        }
+                        showParentMenuSheet = false
+                    },
+                    onResetTodayLimit = {
+                        profile?.let { p ->
+                            repository.resetDailyTimeUsage(p.id)
+                            screenTimeTracker.checkAndResetLimitState(repository.activeProfile.value)
+                            Toast.makeText(context, "Reset today's screen time!", Toast.LENGTH_SHORT).show()
+                        }
+                        showParentMenuSheet = false
+                    },
+                    onOpenWallpaperPicker = {
+                        showParentMenuSheet = false
+                        showWallpaperDialog = true
                     }
-                    showParentMenuSheet = false
-                },
-                onResetTodayLimit = {
-                    profile?.let { p ->
-                        repository.resetDailyTimeUsage(p.id)
-                        screenTimeTracker.checkAndResetLimitState(repository.activeProfile.value)
-                        Toast.makeText(context, "Reset today's screen time!", Toast.LENGTH_SHORT).show()
-                    }
-                    showParentMenuSheet = false
-                }
-            )
+                )
+            }
         }
     }
 }
@@ -322,7 +349,10 @@ private fun HeaderSection(
     profile: ChildProfile?,
     remainingMinutes: Int,
     progress: Float,
-    onLockClick: () -> Unit
+    wallpaper: WallpaperTheme,
+    isDark: Boolean,
+    onLockClick: () -> Unit,
+    onWallpaperClick: () -> Unit
 ) {
     Card(
         modifier = Modifier
@@ -330,14 +360,14 @@ private fun HeaderSection(
             .padding(16.dp),
         shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Color.White
+            containerColor = wallpaper.getCardBackground(isDark)
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(18.dp)
+                .padding(20.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -346,18 +376,19 @@ private fun HeaderSection(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(52.dp)
+                            .size(56.dp)
                             .clip(CircleShape)
                             .background(getAvatarColor(profile?.avatarIcon ?: "")),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = getAvatarEmoji(profile?.avatarIcon ?: ""),
-                            fontSize = 28.sp
+                            fontSize = 30.sp
                         )
                     }
 
@@ -368,33 +399,53 @@ private fun HeaderSection(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 22.sp
                             ),
-                            color = Color(0xFF263238)
+                            color = wallpaper.getTextColor(isDark),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "Kiddy Time Space 🚀",
+                            text = "Kiddy Space ${wallpaper.emoji}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF78909C)
+                            color = wallpaper.getSubtextColor(isDark)
                         )
                     }
                 }
 
-                IconButton(
-                    onClick = onLockClick,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Lock,
-                        contentDescription = "Parent Lock & Settings",
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(24.dp)
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    IconButton(
+                        onClick = onWallpaperClick,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(wallpaper.accentColor.copy(alpha = 0.25f))
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Palette,
+                            contentDescription = "Customize Wallpaper & Theme",
+                            tint = wallpaper.accentColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = onLockClick,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(wallpaper.accentColor)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = "Parent Lock & Settings",
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -412,7 +463,7 @@ private fun HeaderSection(
                     Text(
                         text = "Screen Time Remaining",
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                        color = Color(0xFF455A64)
+                        color = wallpaper.getSubtextColor(isDark)
                     )
                 }
 
@@ -423,7 +474,7 @@ private fun HeaderSection(
                 )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             LinearProgressIndicator(
                 progress = { progress },
@@ -436,7 +487,34 @@ private fun HeaderSection(
                     progress > 0.1f -> Color(0xFFFFB300)
                     else -> Color(0xFFE53935)
                 },
-                trackColor = Color(0xFFECEFF1)
+                trackColor = wallpaper.accentColor.copy(alpha = 0.2f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun EmptyAppGridState(
+    wallpaper: WallpaperTheme,
+    isDark: Boolean
+) {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(
+                imageVector = Icons.Rounded.Apps,
+                contentDescription = null,
+                modifier = Modifier.size(64.dp),
+                tint = wallpaper.getTextColor(isDark).copy(alpha = 0.5f)
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "No apps approved yet!\nAsk a parent to add apps.",
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+                color = wallpaper.getTextColor(isDark)
             )
         }
     }
@@ -445,6 +523,8 @@ private fun HeaderSection(
 @Composable
 private fun AppGridTile(
     app: DisplayAppItem,
+    wallpaper: WallpaperTheme,
+    isDark: Boolean,
     onClick: () -> Unit
 ) {
     Card(
@@ -454,22 +534,22 @@ private fun AppGridTile(
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Color.White
+            containerColor = wallpaper.getCardBackground(isDark)
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Box(
                 modifier = Modifier
-                    .size(64.dp)
+                    .size(60.dp)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(Color(0xFFF5F5F5)),
+                    .background(wallpaper.accentColor.copy(alpha = 0.15f)),
                 contentAlignment = Alignment.Center
             ) {
                 if (app.iconDrawable != null) {
@@ -484,25 +564,25 @@ private fun AppGridTile(
                         Image(
                             bitmap = bitmap,
                             contentDescription = app.label,
-                            modifier = Modifier.size(48.dp)
+                            modifier = Modifier.size(46.dp)
                         )
                     } else {
-                        FallbackAppIcon(app)
+                        FallbackAppIcon(app, wallpaper.accentColor)
                     }
                 } else {
-                    FallbackAppIcon(app)
+                    FallbackAppIcon(app, wallpaper.accentColor)
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             Text(
                 text = app.label,
                 style = MaterialTheme.typography.labelLarge.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp
+                    fontSize = 13.sp
                 ),
-                color = Color(0xFF37474F),
+                color = wallpaper.getTextColor(isDark),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
@@ -512,11 +592,11 @@ private fun AppGridTile(
 }
 
 @Composable
-private fun FallbackAppIcon(app: DisplayAppItem) {
+private fun FallbackAppIcon(app: DisplayAppItem, tintColor: Color) {
     Icon(
         imageVector = Icons.Rounded.Star,
         contentDescription = app.label,
-        tint = MaterialTheme.colorScheme.primary,
+        tint = tintColor,
         modifier = Modifier.size(36.dp)
     )
 }
@@ -527,7 +607,8 @@ private fun ParentActionMenuDialog(
     onNavigateToParentSettings: () -> Unit,
     onExitLauncher: () -> Unit,
     onGrantExtraTime: (minutes: Int) -> Unit,
-    onResetTodayLimit: () -> Unit
+    onResetTodayLimit: () -> Unit,
+    onOpenWallpaperPicker: () -> Unit
 ) {
     Surface(
         modifier = Modifier
@@ -540,7 +621,8 @@ private fun ParentActionMenuDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(24.dp),
+                .padding(24.dp)
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -554,7 +636,8 @@ private fun ParentActionMenuDialog(
             Button(
                 onClick = onNavigateToParentSettings,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(50.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
             ) {
                 Icon(imageVector = Icons.Rounded.Settings, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
@@ -563,26 +646,38 @@ private fun ParentActionMenuDialog(
 
             Spacer(modifier = Modifier.height(10.dp))
 
+            OutlinedButton(
+                onClick = onOpenWallpaperPicker,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(50.dp)
+            ) {
+                Icon(imageVector = Icons.Rounded.Palette, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Wallpaper & Theme Customization 🎨")
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Button(
+                OutlinedButton(
                     onClick = { onGrantExtraTime(15) },
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(50.dp)
                 ) {
-                    Icon(imageVector = Icons.Rounded.AddAlarm, contentDescription = null)
+                    Icon(imageVector = Icons.Rounded.AddAlarm, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("+15m")
                 }
 
-                Button(
+                OutlinedButton(
                     onClick = { onGrantExtraTime(30) },
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(50.dp)
                 ) {
-                    Icon(imageVector = Icons.Rounded.AddAlarm, contentDescription = null)
+                    Icon(imageVector = Icons.Rounded.AddAlarm, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("+30m")
                 }
@@ -593,7 +688,7 @@ private fun ParentActionMenuDialog(
             OutlinedButton(
                 onClick = onResetTodayLimit,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(50.dp)
             ) {
                 Icon(imageVector = Icons.Rounded.Refresh, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
@@ -605,25 +700,25 @@ private fun ParentActionMenuDialog(
             OutlinedButton(
                 onClick = onExitLauncher,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(50.dp)
             ) {
                 Icon(imageVector = Icons.AutoMirrored.Rounded.ExitToApp, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("Exit Kids Launcher")
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             Button(
                 onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth(),
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                 ),
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(50.dp)
             ) {
-                Text("Close Menu")
+                Text("Close Menu", fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -634,22 +729,56 @@ private fun launchPackage(
     packageName: String,
     onNavigateToParentSettings: () -> Unit
 ) {
-    if (packageName == context.packageName) {
-        onNavigateToParentSettings()
+    if (packageName == context.packageName || packageName == "com.urekadev.kiddytime") {
         return
     }
 
-    val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName)
+    val repository = KiddyRepository.getInstance(context)
+    repository.setLaunchingApp(true)
+
+    val pm = context.packageManager
+    var launchIntent = pm.getLaunchIntentForPackage(packageName)
+    if (launchIntent == null) {
+        val intent = Intent(Intent.ACTION_MAIN, null).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+            setPackage(packageName)
+        }
+        val resolveInfos = pm.queryIntentActivities(intent, 0)
+        if (resolveInfos.isNotEmpty()) {
+            val activityInfo = resolveInfos[0].activityInfo
+            launchIntent = Intent(Intent.ACTION_MAIN).apply {
+                setClassName(activityInfo.packageName, activityInfo.name)
+            }
+        }
+    }
+
     if (launchIntent != null) {
         try {
-            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            launchIntent.addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
+                Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP
+            )
             context.startActivity(launchIntent)
+            context.findActivity()?.finish()
         } catch (e: Exception) {
+            repository.setLaunchingApp(false)
             Toast.makeText(context, "Could not launch app", Toast.LENGTH_SHORT).show()
         }
     } else {
+        repository.setLaunchingApp(false)
         Toast.makeText(context, "App not installed on device", Toast.LENGTH_SHORT).show()
     }
+}
+
+private fun Context.findActivity(): android.app.Activity? {
+    var context = this
+    while (context is android.content.ContextWrapper) {
+        if (context is android.app.Activity) return context
+        context = context.baseContext
+    }
+    return null
 }
 
 private fun getAvatarEmoji(avatarKey: String): String {

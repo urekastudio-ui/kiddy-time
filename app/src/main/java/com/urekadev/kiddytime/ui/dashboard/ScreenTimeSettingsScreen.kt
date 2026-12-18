@@ -1,6 +1,9 @@
 package com.urekadev.kiddytime.ui.dashboard
 
 import android.content.Context
+import android.content.Intent
+import android.net.VpnService
+import com.urekadev.kiddytime.service.KidsLocalVpnService
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,12 +18,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SelfImprovement
@@ -34,7 +40,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -56,6 +65,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.urekadev.kiddytime.data.model.ChildProfile
 import com.urekadev.kiddytime.data.repository.KiddyRepository
+import com.urekadev.kiddytime.ui.components.DashboardIconBadge
+import com.urekadev.kiddytime.ui.theme.AccentAmber
 import com.urekadev.kiddytime.ui.theme.KiddyTimeTheme
 
 @Composable
@@ -95,27 +106,50 @@ fun ScreenTimeSettingsScreen(
 
     val whitelistedApps by repository.whitelistedApps.collectAsState()
 
-    LazyColumn(
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 340.dp),
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp),
         contentPadding = PaddingValues(vertical = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Header
-        item {
-            Column {
-                Text(
-                    text = "Screen Time & Session Rests",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = "Configure 7-day schedule, session rests & app limits for ${profile.name}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+        // Illustrated Header Card (Full Line Span)
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(28.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    DashboardIconBadge(
+                        icon = Icons.Rounded.Timer,
+                        containerColor = AccentAmber,
+                        contentColor = Color.White
+                    )
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Column {
+                        Text(
+                            text = "Screen Time & Rests",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Configure 7-day schedule & limits for ${profile.name}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
 
@@ -125,8 +159,9 @@ fun ScreenTimeSettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
-                )
+                    containerColor = MaterialTheme.colorScheme.surface
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Row(
                     modifier = Modifier
@@ -146,14 +181,14 @@ fun ScreenTimeSettingsScreen(
                             text = "$usedMinutes / $totalLimit mins",
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = if (remainingMinutes > 0) "$remainingMinutes mins remaining" else "Time Limit Reached!",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (remainingMinutes > 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+                            color = if (remainingMinutes > 0) AccentAmber else MaterialTheme.colorScheme.error
                         )
                     }
 
@@ -164,14 +199,15 @@ fun ScreenTimeSettingsScreen(
                         CircularProgressIndicator(
                             progress = { progress },
                             modifier = Modifier.fillMaxSize(),
-                            color = if (progress >= 1f) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                            color = if (progress >= 1f) MaterialTheme.colorScheme.error else AccentAmber,
                             strokeWidth = 8.dp,
                             trackColor = MaterialTheme.colorScheme.surfaceVariant
                         )
                         Text(
                             text = "${(progress * 100).toInt()}%",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -182,33 +218,34 @@ fun ScreenTimeSettingsScreen(
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                )
+                    containerColor = MaterialTheme.colorScheme.surface
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp)
+                        .padding(20.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Rounded.CalendarMonth,
                             contentDescription = "7-Day Schedule",
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = AccentAmber
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "7-Day Calendar Limit Schedule",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                    // Day of week selector chips
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -217,20 +254,19 @@ fun ScreenTimeSettingsScreen(
                             val isSelected = selectedDay == dayNum
                             Surface(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(16.dp))
                                     .clickable {
                                         selectedDay = dayNum
                                     },
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                                shape = RoundedCornerShape(12.dp),
-                                tonalElevation = if (isSelected) 4.dp else 0.dp
+                                color = if (isSelected) AccentAmber else MaterialTheme.colorScheme.surfaceVariant,
+                                shape = RoundedCornerShape(16.dp)
                             ) {
                                 Text(
                                     text = name,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                    color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -246,13 +282,14 @@ fun ScreenTimeSettingsScreen(
                         Text(
                             text = "${dayNames[selectedDay]} Limit:",
                             style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = "${daySliderLimit.toInt()} mins",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
+                            color = AccentAmber
                         )
                     }
 
@@ -265,7 +302,11 @@ fun ScreenTimeSettingsScreen(
                             repository.saveChildProfile(profile.copy(dayLimits = newMap))
                         },
                         valueRange = 15f..360f,
-                        steps = (360 - 15) / 15 - 1
+                        steps = (360 - 15) / 15 - 1,
+                        colors = SliderDefaults.colors(
+                            thumbColor = AccentAmber,
+                            activeTrackColor = AccentAmber
+                        )
                     )
                 }
             }
@@ -275,44 +316,49 @@ fun ScreenTimeSettingsScreen(
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                )
+                    containerColor = MaterialTheme.colorScheme.surface
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp)
+                        .padding(20.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Rounded.SelfImprovement,
                             contentDescription = "Session Rests",
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = AccentAmber
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Session Rests & Continuous Play",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                    // Continuous play duration
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(text = "Continuous Play Duration", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            text = "Continuous Play Duration",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                         Text(
                             text = "${continuousPlaySlider.toInt()} mins",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
+                            color = AccentAmber
                         )
                     }
                     Slider(
@@ -322,23 +368,30 @@ fun ScreenTimeSettingsScreen(
                             repository.saveChildProfile(profile.copy(continuousPlayMinutes = continuousPlaySlider.toInt()))
                         },
                         valueRange = 15f..120f,
-                        steps = 6
+                        steps = 6,
+                        colors = SliderDefaults.colors(
+                            thumbColor = AccentAmber,
+                            activeTrackColor = AccentAmber
+                        )
                     )
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                    // Rest duration
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(text = "Mandatory Rest Duration", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            text = "Mandatory Rest Duration",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                         Text(
                             text = "${restDurationSlider.toInt()} mins",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
+                            color = AccentAmber
                         )
                     }
                     Slider(
@@ -348,8 +401,127 @@ fun ScreenTimeSettingsScreen(
                             repository.saveChildProfile(profile.copy(restDurationMinutes = restDurationSlider.toInt()))
                         },
                         valueRange = 5f..30f,
-                        steps = 4
+                        steps = 4,
+                        colors = SliderDefaults.colors(
+                            thumbColor = AccentAmber,
+                            activeTrackColor = AccentAmber
+                        )
                     )
+                }
+            }
+        }
+
+        // --- NETWORK & CONNECTIVITY RESTRICTIONS SECTION ---
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.NetworkCheck,
+                            contentDescription = "Network Restrictions",
+                            tint = AccentAmber
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Network & Connectivity",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Block Wi-Fi during screen time",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Disable Wi-Fi while screen time is active",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = profile.blockWifi,
+                            onCheckedChange = { checked ->
+                                repository.saveChildProfile(profile.copy(blockWifi = checked))
+                                if (checked) {
+                                    val vpnIntent = VpnService.prepare(context)
+                                    if (vpnIntent != null) {
+                                        try {
+                                            context.startActivity(vpnIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                        } catch (_: Exception) {
+                                            // ignore
+                                        }
+                                    } else {
+                                        KidsLocalVpnService.start(context)
+                                    }
+                                }
+                            },
+                            colors = SwitchDefaults.colors(checkedThumbColor = AccentAmber)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Block Mobile Data during screen time",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Disable mobile data while screen time is active",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = profile.blockMobileData,
+                            onCheckedChange = { checked ->
+                                repository.saveChildProfile(profile.copy(blockMobileData = checked))
+                                if (checked) {
+                                    val vpnIntent = VpnService.prepare(context)
+                                    if (vpnIntent != null) {
+                                        try {
+                                            context.startActivity(vpnIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                        } catch (_: Exception) {
+                                            // ignore
+                                        }
+                                    } else {
+                                        KidsLocalVpnService.start(context)
+                                    }
+                                }
+                            },
+                            colors = SwitchDefaults.colors(checkedThumbColor = AccentAmber)
+                        )
+                    }
                 }
             }
         }
@@ -358,22 +530,24 @@ fun ScreenTimeSettingsScreen(
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                )
+                    containerColor = MaterialTheme.colorScheme.surface
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp)
+                        .padding(20.dp)
                 ) {
                     Text(
                         text = "Quick Time Adjustments",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -382,34 +556,34 @@ fun ScreenTimeSettingsScreen(
                         OutlinedButton(
                             onClick = { repository.addExtraMinutes(profile.id, 15) },
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(50.dp)
                         ) {
-                            Text("+15m")
+                            Text("+15m", color = AccentAmber, fontWeight = FontWeight.Bold)
                         }
                         OutlinedButton(
                             onClick = { repository.addExtraMinutes(profile.id, 30) },
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(50.dp)
                         ) {
-                            Text("+30m")
+                            Text("+30m", color = AccentAmber, fontWeight = FontWeight.Bold)
                         }
                         OutlinedButton(
                             onClick = { repository.addExtraMinutes(profile.id, 60) },
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(50.dp)
                         ) {
-                            Text("+60m")
+                            Text("+60m", color = AccentAmber, fontWeight = FontWeight.Bold)
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
                     Button(
                         onClick = { repository.resetDailyTimeUsage(profile.id) },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(50.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.secondary
+                            containerColor = AccentAmber
                         )
                     ) {
                         Icon(
@@ -418,25 +592,26 @@ fun ScreenTimeSettingsScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Reset Today's Usage Counter")
+                        Text("Reset Today's Usage Counter", fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
 
-        // Per-App Time Limits Section
-        item {
+        // Per-App Time Limits Section Header (Spans Full Line)
+        item(span = { GridItemSpan(maxLineSpan) }) {
             Text(
                 text = "Per-App Time Limits",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(top = 8.dp)
             )
         }
 
         val allowedApps = whitelistedApps.filter { it.isAllowed }
         if (allowedApps.isEmpty()) {
-            item {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 Text(
                     text = "No whitelisted apps configured. Add apps in the Whitelist section.",
                     style = MaterialTheme.typography.bodySmall,
@@ -455,7 +630,9 @@ fun ScreenTimeSettingsScreen(
                     limitMinutes = appLimitMinutes,
                     onLimitChanged = { newLimit ->
                         appLimitMinutes = newLimit
-                        prefs.edit().putInt("limit_${profile.id}_${app.packageName}", newLimit).apply()
+                        val editor = prefs.edit()
+                        editor?.putInt("limit_${profile.id}_${app.packageName}", newLimit)
+                        editor?.apply()
                     }
                 )
             }
@@ -472,15 +649,16 @@ fun PerAppTimeLimitRow(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-        )
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -488,8 +666,10 @@ fun PerAppTimeLimitRow(
                 Text(
                     text = appName,
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = packageName,
                     style = MaterialTheme.typography.bodySmall,
@@ -512,9 +692,9 @@ fun PerAppTimeLimitRow(
                         }
                         onLimitChanged(next)
                     },
-                    shape = RoundedCornerShape(10.dp)
+                    shape = RoundedCornerShape(50.dp)
                 ) {
-                    Text("$limitMinutes mins")
+                    Text("$limitMinutes mins", color = AccentAmber, fontWeight = FontWeight.Bold)
                 }
             }
         }

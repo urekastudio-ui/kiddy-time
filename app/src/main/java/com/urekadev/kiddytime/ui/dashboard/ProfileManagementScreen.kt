@@ -1,6 +1,7 @@
 package com.urekadev.kiddytime.ui.dashboard
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,19 +17,24 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChildCare
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EmojiEmotions
 import androidx.compose.material.icons.rounded.Face
+import androidx.compose.material.icons.rounded.FamilyRestroom
 import androidx.compose.material.icons.rounded.Pets
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.SmartToy
@@ -44,9 +50,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,9 +72,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.urekadev.kiddytime.data.model.ChildProfile
 import com.urekadev.kiddytime.data.repository.KiddyRepository
+import com.urekadev.kiddytime.ui.components.DashboardIconBadge
+import com.urekadev.kiddytime.ui.theme.AccentCoral
 import com.urekadev.kiddytime.ui.theme.KiddyTimeTheme
 import java.util.UUID
 
@@ -98,44 +105,69 @@ fun ProfileManagementScreen(
     var isCreatingNew by remember { mutableStateOf(false) }
     var deletingProfileId by remember { mutableStateOf<String?>(null) }
 
-    LazyColumn(
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 320.dp),
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp),
         contentPadding = PaddingValues(vertical = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        item {
-            Row(
+        // Illustrated Header Card (Spans full width)
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Card(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                shape = RoundedCornerShape(28.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
             ) {
-                Column {
-                    Text(
-                        text = "Child Profiles",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = "Manage profiles, avatars and screen time allowances",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Button(
-                    onClick = { isCreatingNew = true },
-                    shape = RoundedCornerShape(12.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = "Add Profile",
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(text = "Add Kid")
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        DashboardIconBadge(
+                            icon = Icons.Rounded.FamilyRestroom,
+                            containerColor = AccentCoral,
+                            contentColor = Color.White
+                        )
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Column {
+                            Text(
+                                text = "Child Profiles",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Manage kid profiles, avatars & allowances",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Button(
+                        onClick = { isCreatingNew = true },
+                        shape = RoundedCornerShape(50.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentCoral)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = "Add Profile",
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(text = "Add Kid", fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
@@ -183,14 +215,15 @@ fun ProfileManagementScreen(
         val profileToDelete = profiles.find { it.id == profileId }
         AlertDialog(
             onDismissRequest = { deletingProfileId = null },
-            title = { Text("Delete Profile") },
-            text = { Text("Are you sure you want to delete profile '${profileToDelete?.name}'?") },
+            title = { Text("Delete Profile", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold) },
+            text = { Text("Are you sure you want to delete profile '${profileToDelete?.name}'?", color = MaterialTheme.colorScheme.onSurfaceVariant) },
             confirmButton = {
                 Button(
                     onClick = {
                         repository.deleteProfile(profileId)
                         deletingProfileId = null
                     },
+                    shape = RoundedCornerShape(50.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
                     Text("Delete")
@@ -200,7 +233,9 @@ fun ProfileManagementScreen(
                 TextButton(onClick = { deletingProfileId = null }) {
                     Text("Cancel")
                 }
-            }
+            },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = MaterialTheme.colorScheme.surface
         )
     }
 }
@@ -222,44 +257,31 @@ fun ProfileCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onSelectActive() },
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isActive) {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-            } else {
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-            }
+            containerColor = MaterialTheme.colorScheme.surface
         ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
         border = if (isActive) {
-            androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+            BorderStroke(2.dp, AccentCoral)
         } else null
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(20.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (isActive) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.secondary
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = "Avatar",
-                        tint = Color.White,
-                        modifier = Modifier.size(32.dp)
-                    )
-                }
+                DashboardIconBadge(
+                    icon = icon,
+                    containerColor = if (isActive) AccentCoral else MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = if (isActive) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                    badgeSize = 56.dp,
+                    iconSize = 30.dp
+                )
 
                 Spacer(modifier = Modifier.width(16.dp))
 
@@ -268,21 +290,23 @@ fun ProfileCard(
                         Text(
                             text = profile.name,
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
 
                         if (isActive) {
                             Spacer(modifier = Modifier.width(8.dp))
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.primary,
+                                shape = RoundedCornerShape(12.dp),
+                                color = AccentCoral,
                                 modifier = Modifier.padding(2.dp)
                             ) {
                                 Text(
                                     text = "Active",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                 )
                             }
                         }
@@ -302,7 +326,7 @@ fun ProfileCard(
                         Icon(
                             imageVector = Icons.Rounded.Edit,
                             contentDescription = "Edit Profile",
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = AccentCoral
                         )
                     }
 
@@ -318,7 +342,7 @@ fun ProfileCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             // Screen time progress bar
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -335,18 +359,18 @@ fun ProfileCard(
                         text = "${(usedRatio * 100).toInt()}%",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = if (usedRatio >= 1f) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                        color = if (usedRatio >= 1f) MaterialTheme.colorScheme.error else AccentCoral
                     )
                 }
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 LinearProgressIndicator(
                     progress = { usedRatio },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(8.dp)
                         .clip(RoundedCornerShape(4.dp)),
-                    color = if (usedRatio >= 1f) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                    color = if (usedRatio >= 1f) MaterialTheme.colorScheme.error else AccentCoral,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant
                 )
             }
         }
@@ -368,17 +392,21 @@ fun ProfileEditDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(28.dp),
         title = {
             Text(
                 text = if (isNew) "Create Child Profile" else "Edit Child Profile",
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
             )
         },
         text = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 8.dp)
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 OutlinedTextField(
@@ -394,13 +422,14 @@ fun ProfileEditDialog(
                     } else null,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(16.dp)
                 )
 
                 Text(
                     text = "Select Avatar",
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
 
                 LazyRow(
@@ -414,12 +443,12 @@ fun ProfileEditDialog(
                                 .size(50.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (isSelected) MaterialTheme.colorScheme.primary
+                                    if (isSelected) AccentCoral
                                     else MaterialTheme.colorScheme.surfaceVariant
                                 )
                                 .border(
                                     width = if (isSelected) 3.dp else 1.dp,
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Gray.copy(alpha = 0.3f),
+                                    color = if (isSelected) AccentCoral else Color.Transparent,
                                     shape = CircleShape
                                 )
                                 .clickable { selectedAvatar = key },
@@ -444,13 +473,14 @@ fun ProfileEditDialog(
                         Text(
                             text = "Daily Screen Allowance",
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = "${dailyLimit.toInt()} mins",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
+                            color = AccentCoral
                         )
                     }
 
@@ -458,7 +488,11 @@ fun ProfileEditDialog(
                         value = dailyLimit,
                         onValueChange = { dailyLimit = it },
                         valueRange = 15f..300f,
-                        steps = (300 - 15) / 15 - 1
+                        steps = (300 - 15) / 15 - 1,
+                        colors = SliderDefaults.colors(
+                            thumbColor = AccentCoral,
+                            activeTrackColor = AccentCoral
+                        )
                     )
                 }
             }
@@ -477,9 +511,11 @@ fun ProfileEditDialog(
                             )
                         )
                     }
-                }
+                },
+                shape = RoundedCornerShape(50.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = AccentCoral)
             ) {
-                Text(if (isNew) "Create" else "Save")
+                Text(if (isNew) "Create" else "Save", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {

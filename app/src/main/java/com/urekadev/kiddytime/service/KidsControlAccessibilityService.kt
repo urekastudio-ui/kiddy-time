@@ -38,6 +38,9 @@ class KidsControlAccessibilityService : AccessibilityService() {
         val isControlActive = repository.isParentalControlActive.value
         if (!isControlActive) return
 
+        // If Kids Mode is not active (parent is in settings/dashboard), allow all apps to run without restrictions
+        if (!repository.isKidsModeActive.value) return
+
         val className = event.className?.toString() ?: ""
 
         // 1. Block System Settings and Quick Settings / Notification Shade tampering in Kids Mode
@@ -55,7 +58,10 @@ class KidsControlAccessibilityService : AccessibilityService() {
             if (className.contains("NotificationShade") ||
                 className.contains("QuickSettings") ||
                 className.contains("StatusBar") ||
-                className.contains("Panel")) {
+                className.contains("Panel") ||
+                className.contains("Expanded") ||
+                event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ||
+                event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
                 performGlobalAction(GLOBAL_ACTION_HOME)
                 return
             }
